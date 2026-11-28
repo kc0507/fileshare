@@ -197,7 +197,14 @@ async function handleDownload(code: string): Promise<Response> {
   });
 }
 
-async function handleDelete(code: string): Promise<Response> {
+async function handleDelete(req: Request, code: string): Promise<Response> {
+  const expected = process.env.DELETE_PASSWORD;
+  if (!expected) {
+    return json({ error: "删除功能未启用：管理员尚未设置删除密码" }, 403);
+  }
+  if (req.headers.get("x-delete-password") !== expected) {
+    return json({ error: "密码不正确，未能删除" }, 401);
+  }
   const db = getSql();
   await ensureTable();
   const rows = (await db`
@@ -385,13 +392,17 @@ list.addEventListener("click", async (e) => {
     window.open(btn.dataset.url, "_blank");
   } else if (act === "del") {
     if (!confirm("确定删除「" + btn.dataset.name + "」吗？删除后别人就打不开这个分享链接了。")) return;
-    const r = await fetch("/api/files/" + encodeURIComponent(btn.dataset.code), { method: "DELETE" });
+    const pw = prompt("请输入删除密码（只有管理员知道）：");
+    if (pw === null) return;
+    const r = await fetch("/api/files/" + encodeURIComponent(btn.dataset.code), { method: "DELETE", headers: { "x-delete-password": pw } });
     if (r.ok) {
       showMsg("已删除", true);
       loadFiles();
       loadStats();
     } else {
-      showMsg("删除失败，请重试");
+      let msg = "删除失败，请重试";
+      try { const j = await r.json(); if (j && j.error) msg = j.error; } catch (e) {}
+      showMsg(msg);
     }
   }
 });
@@ -432,7 +443,7 @@ async function handleRequest(req: Request): Promise<Response> {
       if (!code || code.includes("/")) {
         return json({ error: "链接不对" }, 400);
       }
-      return await handleDelete(code);
+      return await handleDelete(req, code);
     }
     return json({ error: "找不到这个地址" }, 404);
   } catch (err) {
