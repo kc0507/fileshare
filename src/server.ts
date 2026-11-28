@@ -197,8 +197,26 @@ async function handleDownload(code: string): Promise<Response> {
   });
 }
 
+let deletePasswordCache: string | null | undefined;
+
+// 刪除密碼來自 Composer 服務輸入（平台變數 DELETE_PASSWORD，喺 Prisma Console 設定）；
+// 唔喺 Composer 環境運行嗰陣（例如本地直接跑）先退回 process.env。
+function getDeletePassword(): string | null {
+  if (deletePasswordCache !== undefined) return deletePasswordCache;
+  let value: string | null = null;
+  try {
+    const box = service.input().deletePassword;
+    if (box) value = box.expose();
+  } catch {
+    // 攞唔到服務輸入就當未設定，繼續睇 process.env
+  }
+  if (!value) value = process.env.DELETE_PASSWORD || null;
+  deletePasswordCache = value;
+  return value;
+}
+
 async function handleDelete(req: Request, code: string): Promise<Response> {
-  const expected = process.env.DELETE_PASSWORD;
+  const expected = getDeletePassword();
   if (!expected) {
     return json({ error: "刪除功能未啟用：管理員尚未設置刪除密碼" }, 403);
   }

@@ -8,6 +8,7 @@
         "@prisma/composer": "latest",
         "@prisma/composer-prisma-cloud": "latest",
         "@prisma/orm-postgres": "8.0.0-rc.25",
+        "arktype": "2.2.10",
         "effect": "4.1.4",
         "pg": "^8.22.0",
       },
